@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Transformation Cockpit – Prototyp V0.2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+
+  <style>
+    /* ====== Basis-Styles ====== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      background-color: #f5f5f5;
+      color: #222;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      padding: 12px 20px;
+      background-color: #ffffff;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    header .subtitle {
+      font-size: 13px;
+      color: #666;
+    }
+
+    main.layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 260px 1fr 260px;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .panel {
+      background-color: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel h2 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    /* Sidebar links – Initiativen */
+    .sidebar-left {
+      min-width: 0;
+    }
+
+    .initiative-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .initiative-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #eee;
+      background-color: #fafafa;
+    }
+
+    .initiative-row {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+      justify-content: center; /* <- Das zentriert die Initiativen */
+      text-align: center; /* optional */
+    }
+
+    .initiative-name {
+      font-weight: 500;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background-color: #e3f2fd;
+      color: #1565c0;
+    }
+
+    /* Mitte – Chart Container */
+    .chart-panel {
+      position: relative;
+      min-width: 0;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .chart-placeholder {
+      flex: 1;
+      border-radius: 8px;
+      border: 1px dashed #ccc;
+      background: repeating-linear-gradient(
+        45deg,
+        #fafafa,
+        #fafafa 10px,
+        #f2f2f2 10px,
+        #f2f2f2 20px
+      );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #777;
+      font-size: 13px;
+    }
+
+    #chart {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Rechte Sidebar – Team Details */
+    .sidebar-right {
+      min-width: 0;
+    }
+
+    .detail-empty {
+      font-size: 13px;
+      color: #777;
+      margin-top: 8px;
+    }
+
+    .detail-content {
+      font-size: 13px;
+      display: none; /* wird später per JS ein-/ausgeblendet */
+    }
+
+    .detail-row {
+      margin-bottom: 6px;
+    }
+
+    .detail-label {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .detail-value {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Kleinere Utilities */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .pill {
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid #eee;
+      background-color: #fafafa;
+    }
+
+    /* Neues Layout: mittlere Spalte + rechte Sidebar */
+    .layout-horizontal {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      gap: 12px;
+      padding: 12px;
+      }
+
+    /* Bereich mit Initiativen + Chart */
+    .chart-area {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Initiativen horizontal */
+    .initiatives-horizontal {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    .initiatives-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .initiatives-header h2 {
+      margin-bottom: 0; /* überschreibt das margin aus .panel h2 */
+    }
+
+    .initiative-row {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      margin-top: 6px;
+      flex-wrap: wrap; /* Initiativen können umbrechen */
+    }
+
+    .initiative-chip {
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #fafafa;
+      border: 1px solid #eee;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .initiative-chip:hover {
+      background: #f0f4ff;
+      border-color: #c5d6ff;
+    }
+
+    .initiative-chip.inactive {
+      opacity: 0.4;
+      border-style: dashed;
+    }
+
+    .initiative-chip.selected {
+      border-color: #1565c0;
+      box-shadow: 0 0 0 1px rgba(21,101,192,0.3);
+      background: #e3f2fd;
+    }
+
+    .init-status {
+      font-size: 11px;
+      color: #666;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid #ddd;
+      background: #fff;
+    }
+
+    .initiative-chip .badge {
+      background-color: #e3f2fd;
+      color: #1565c0;
+      border-radius: 999px;
+      font-size: 11px;
+      padding: 2px 6px;
+    }
+
+    /* Chartbereich */
+    .chart-panel {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Der Chart-Container selbst */
+    #chart {
+      width: 100%;
+      height: 360px; /* kannst du später anpassen */
+      margin-top: 8px;
+    }
+
+    .chart-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .btn-ghost {
+      border: 1px solid #ddd;
+      background: #fff;
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #555;
+    }
+
+    .btn-ghost:hover {
+      background: #f5f5f5;
+    }
+
+    #detail-relevance-slider {
+      width: 100%;
+      margin-top: 4px;
+    }
+    
+    .chart-actions-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .chart-actions-title {
+      font-weight: 600;
+      /* was du bisher genutzt hast */
+    }
+
+    /* pill-button wie dein aktueller Button-Stil */
+    .pill-button {
+      padding: 4px 12px;
+      border-radius: 9999px;
+      border: 1px solid #ddd; /* oder deine aktuelle Primärfarbe */
+      background: #fff;
+      font-size: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Transformation Cockpit – Prototyp V0.2</h1>
+        <div class="subtitle">
+          Visualisierung von Team-Auslastung und Relevanz über mehrere Initiativen
+        </div>
+      </div>
+      <div style="font-size: 12px; color: #777;">
+        Demo / Prototyp – keine echten Daten
+      </div>
+    </header>
+
+<main class="layout-horizontal">
+
+  <!-- Mitte: Initiativen + Chart -->
+  <section class="panel chart-area">
+    
+    <!-- Initiativen horizontal -->
+    <div class="initiatives-horizontal">
+      <div class="initiatives-header">
+        <h2>Initiativen</h2>
+        <button class="pill-button" id="btn-reset-initiatives">
+          Alle Initiativen aktivieren
+        </button>
+      </div>
+
+      <div class="initiative-row" id="initiative-row">
+        <!-- Inhalte kommen per JS -->
+      </div>
+    </div>
+
+    <!-- Chart-Bereich -->
+    <div class="chart-panel">
+      <div class="chart-header">
+        <div>
+          <strong>Diagramm</strong>
+        </div>
+      </div>
+
+      <div id="chart"></div>
+    </div>
+
+  </section>
+
+  <!-- Rechte Sidebar: Team Details -->
+  <aside class="panel sidebar-right">
+  <h2>Team-Details</h2>
+
+  <div class="detail-empty" id="detail-empty">
+    Wähle ein Team im Diagramm aus, um Details zu sehen.
+  </div>
+
+  <div class="detail-content" id="detail-content">
+    <div class="detail-row">
+      <div class="detail-label">Team</div>
+      <div class="detail-value" id="detail-team-name">–</div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Gesamtauslastung</div>
+      <div class="detail-value" id="detail-team-load">–</div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Relevanz</div>
+      <div class="detail-value" id="detail-team-relevance">–</div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Relevanz anpassen</div>
+      <input
+        type="range"
+        id="detail-relevance-slider"
+        min="0"
+        max="10"
+        step="1"
+      />
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Status</div>
+      <div class="detail-value" id="detail-team-status">–</div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Initiativen</div>
+      <div class="pill-row" id="detail-initiatives"></div>
+    </div>
+  </div>
+</aside>
+
+</main>
+  </div>
+
+    <script>
+      // ====== Datenmodell: Initiativen, Teams, Beteiligung (in PT) ======
+
+     const initiatives = [
+        { id: 1, name: "S/4Hana",      priority: 1, active: true },
+        { id: 2, name: "AI Use Cases", priority: 2, active: true },
+        { id: 3, name: "Führungswert", priority: 3, active: true },
+        { id: 4, name: "Nexxus",       priority: 4, active: true }
+      ];
+
+      // Teams: Gesamtkapazität + max. Anteil für "betroffen"
+      const teams = [
+        { id: 1,  name: "C&S",   totalCapacityPt: 120 * 220, affectedBudgetPct: 0.05 }, // 26.400, maxAffected 1.320
+        { id: 2,  name: "M&F",   totalCapacityPt: 120 * 220, affectedBudgetPct: 0.05 }, // 26.400, maxAffected 1.320
+        { id: 3,  name: "NH",    totalCapacityPt:  70 * 220, affectedBudgetPct: 0.05 }, // 15.400, maxAffected   770
+        { id: 4,  name: "MAC",   totalCapacityPt:  70 * 220, affectedBudgetPct: 0.05 }, // 15.400, maxAffected   770
+        { id: 5,  name: "MS",    totalCapacityPt:  70 * 220, affectedBudgetPct: 0.05 }, // 15.400, maxAffected   770
+        { id: 6,  name: "FiCo",  totalCapacityPt:  55 * 220, affectedBudgetPct: 0.05 }, // 12.100, maxAffected   605
+        { id: 7,  name: "IT",    totalCapacityPt: 100 * 220, affectedBudgetPct: 0.05 }, // 22.000, maxAffected 1.100
+        { id: 8,  name: "L&HR",  totalCapacityPt:  55 * 220, affectedBudgetPct: 0.05 }, // 12.100, maxAffected   605
+        { id: 9,  name: "UE",    totalCapacityPt:  35 * 220, affectedBudgetPct: 0.05 }, //  7.700, maxAffected   385
+        { id: 10, name: "P&L",   totalCapacityPt: 120 * 220, affectedBudgetPct: 0.05 }  // 26.400, maxAffected 1.320
+      ];
+
+      // Beteiligung der Teams an Initiativen
+      // pt = Personentage, die diese Initiative bei diesem Team verursacht
+      // mode = "aktiv" (aktive Transformationsarbeit) oder "betroffen" (Folgearbeit im Team)
+      const teamInvolvements = [
+        // ===== Führungswert (3) =====
+        // L&HR aktiv, alle anderen leicht betroffen
+
+        // aktiv
+        { teamId: 8,  initiativeId: 3, mode: "aktiv",     pt: 30 * 25, relevance: 9 }, // 750 PT
+
+        // betroffen
+        { teamId: 1,  initiativeId: 3, mode: "betroffen", pt:  8 * 25, relevance: 6 }, // C&S
+        { teamId: 2,  initiativeId: 3, mode: "betroffen", pt:  8 * 25, relevance: 6 }, // M&F
+        { teamId: 3,  initiativeId: 3, mode: "betroffen", pt:  6 * 25, relevance: 5 }, // NH
+        { teamId: 4,  initiativeId: 3, mode: "betroffen", pt:  6 * 25, relevance: 5 }, // MAC
+        { teamId: 5,  initiativeId: 3, mode: "betroffen", pt:  6 * 25, relevance: 5 }, // MS
+        { teamId: 6,  initiativeId: 3, mode: "betroffen", pt:  5 * 25, relevance: 4 }, // FiCo
+        { teamId: 7,  initiativeId: 3, mode: "betroffen", pt:  5 * 25, relevance: 4 }, // IT
+        { teamId: 9,  initiativeId: 3, mode: "betroffen", pt:  6 * 25, relevance: 4 }, // UE
+        { teamId: 10, initiativeId: 3, mode: "betroffen", pt:  8 * 25, relevance: 6 }, // P&L
+
+        // ===== S/4Hana (1) =====
+        // IT substantiell aktiv, FiCo & L&HR moderat, alle betroffen
+
+        // aktiv
+        { teamId: 7, initiativeId: 1, mode: "aktiv",     pt: 80 * 25, relevance: 9 }, // IT 2000 PT
+        { teamId: 6, initiativeId: 1, mode: "aktiv",     pt: 40 * 25, relevance: 8 }, // FiCo 1000 PT
+        { teamId: 8, initiativeId: 1, mode: "aktiv",     pt: 20 * 25, relevance: 7 }, // L&HR 500 PT
+
+        // betroffen (erheblich)
+        { teamId: 1, initiativeId: 1, mode: "betroffen", pt: 25 * 25, relevance: 8 }, // C&S  625
+        { teamId: 2, initiativeId: 1, mode: "betroffen", pt: 25 * 25, relevance: 8 }, // M&F  625
+        { teamId: 3, initiativeId: 1, mode: "betroffen", pt: 20 * 25, relevance: 7 }, // NH   500
+        { teamId: 4, initiativeId: 1, mode: "betroffen", pt: 22 * 25, relevance: 7 }, // MAC  550
+        { teamId: 5, initiativeId: 1, mode: "betroffen", pt: 20 * 25, relevance: 7 }, // MS   500
+        { teamId: 9, initiativeId: 1, mode: "betroffen", pt: 25 * 25, relevance: 7 }, // UE   625
+        { teamId: 10,initiativeId: 1, mode: "betroffen", pt: 20 * 25, relevance: 7 }, // P&L  500
+
+        // ===== AI Use Cases (2) =====
+        // IT substantiell aktiv, FiCo/UE/L&HR auch; C&S/M&F/NH/MAC/MS betroffen
+
+        // aktiv
+        { teamId: 7, initiativeId: 2, mode: "aktiv",     pt: 70 * 25, relevance: 9 }, // IT 1750
+        { teamId: 6, initiativeId: 2, mode: "aktiv",     pt: 25 * 25, relevance: 7 }, // FiCo 625
+        { teamId: 9, initiativeId: 2, mode: "aktiv",     pt: 25 * 25, relevance: 7 }, // UE   625
+        { teamId: 8, initiativeId: 2, mode: "aktiv",     pt: 15 * 25, relevance: 7 }, // L&HR 375
+
+        // betroffen
+        { teamId: 1, initiativeId: 2, mode: "betroffen", pt: 20 * 25, relevance: 8 }, // C&S  500
+        { teamId: 2, initiativeId: 2, mode: "betroffen", pt: 20 * 25, relevance: 8 }, // M&F  500
+        { teamId: 3, initiativeId: 2, mode: "betroffen", pt: 18 * 25, relevance: 7 }, // NH   450
+        { teamId: 4, initiativeId: 2, mode: "betroffen", pt: 16 * 25, relevance: 7 }, // MAC  400
+        { teamId: 5, initiativeId: 2, mode: "betroffen", pt: 15 * 25, relevance: 7 }, // MS   375
+
+        // ===== Nexxus (4) =====
+        // Aktive Arbeit extern, einige Bereiche betroffen
+
+        // keine aktiven PT
+
+        // betroffen
+        { teamId: 1,  initiativeId: 4, mode: "betroffen", pt: 15 * 25, relevance: 7 }, // C&S  375
+        { teamId: 2,  initiativeId: 4, mode: "betroffen", pt: 15 * 25, relevance: 7 }, // M&F  375
+        { teamId: 6,  initiativeId: 4, mode: "betroffen", pt: 10 * 25, relevance: 6 }, // FiCo 250
+        { teamId: 10, initiativeId: 4, mode: "betroffen", pt: 20 * 25, relevance: 7 }  // P&L  500
+      ];
+
+      // ursprüngliche Relevanzen für Reset merken
+      teamInvolvements.forEach(inv => {
+        inv.baseRelevance = inv.relevance;
+      });
+
+      // Globaler Zustand
+      let chartInstance = null;
+      let selectedTeamId = null;
+      let relevanceSliderEl = null;
+      let selectedInitiativeId = initiatives[0].id; // Fokus-Initiative
+
+      // ====== Hilfsfunktionen: Lookup ======
+
+      function getTeamById(teamId) {
+        return teams.find(t => t.id === teamId);
+      }
+
+      function getInitiativeById(id) {
+        return initiatives.find(i => i.id === id);
+      }
+
+      function getInvolvementsForTeam(teamId) {
+        return teamInvolvements.filter(inv => inv.teamId === teamId);
+      }
+
+      function getInvolvement(teamId, initiativeId) {
+        return teamInvolvements.find(
+          inv => inv.teamId === teamId && inv.initiativeId === initiativeId
+        );
+      }
+
+      // ====== Trafo-Budget-Logik (pro Team, unabhängig von Toggles) ======
+
+      // Maximal erlaubte PT für "betroffen"
+      function getMaxAffectedPt(teamId) {
+        const team = getTeamById(teamId);
+        if (!team) return 0;
+        return team.totalCapacityPt * team.affectedBudgetPct;
+      }
+
+      // Geplante aktive PT über alle Initiativen (mode="aktiv", egal ob aktuell aktiv)
+      function getPlannedActivePtTotal(teamId) {
+        return teamInvolvements
+          .filter(inv => inv.teamId === teamId && inv.mode === "aktiv")
+          .reduce((sum, inv) => sum + inv.pt, 0);
+      }
+
+      // Gesamter Trafo-Rahmen: geplante aktive PT + max. erlaubte betroffene PT
+      function getTotalTrafoBudgetPt(teamId) {
+        const plannedActive = getPlannedActivePtTotal(teamId);
+        const maxAffected = getMaxAffectedPt(teamId);
+        return plannedActive + maxAffected;
+      }
+
+      // ====== Szenario-spezifische Nutzung (abhängig von aktiven Initiativen) ======
+
+      function getUsedActivePt(teamId) {
+        return teamInvolvements
+          .filter(inv => inv.teamId === teamId && inv.mode === "aktiv")
+          .filter(inv => {
+            const init = getInitiativeById(inv.initiativeId);
+            return init && init.active;
+          })
+          .reduce((sum, inv) => sum + inv.pt, 0);
+      }
+
+      function getUsedAffectedPt(teamId) {
+        return teamInvolvements
+          .filter(inv => inv.teamId === teamId && inv.mode === "betroffen")
+          .filter(inv => {
+            const init = getInitiativeById(inv.initiativeId);
+            return init && init.active;
+          })
+          .reduce((sum, inv) => sum + inv.pt, 0);
+      }
+
+      function computeTeamLoadPercent(teamId) {
+        const totalBudget = getTotalTrafoBudgetPt(teamId);
+        if (!totalBudget || totalBudget <= 0) return 0;
+
+        const usedActive   = getUsedActivePt(teamId);
+        const usedAffected = getUsedAffectedPt(teamId);
+        const usedTotal    = usedActive + usedAffected;
+
+        return (usedTotal / totalBudget) * 100;
+      }
+
+      function getLoadCategory(percent) {
+        if (percent <= 30)  return "niedrig";
+        if (percent <= 60)  return "mittel";
+        if (percent <= 90)  return "hoch";
+        if (percent <= 110) return "ausgelastet";
+        return "kritisch";
+      }
+
+      // ====== Chart-Daten vorbereiten (X = Auslastung in %, Y = Relevanz) ======
+
+      function getChartData() {
+        const data = [];
+
+        teams.forEach(team => {
+          const inv = getInvolvement(team.id, selectedInitiativeId);
+
+          // Nur Teams anzeigen, die an der gewählten Initiative beteiligt sind
+          if (!inv) return;
+
+          const loadPercent   = computeTeamLoadPercent(team.id);   // echte Auslastung
+          const usedActive    = getUsedActivePt(team.id);
+          const usedAffected  = getUsedAffectedPt(team.id);
+          const totalBudget   = getTotalTrafoBudgetPt(team.id);
+          const usedTotalPt   = usedActive + usedAffected;
+          const loadCategory  = getLoadCategory(loadPercent);
+
+          // >> NEU: Darstellung auf der X-Achse komprimieren
+          const displayX = loadPercent <= 100
+            ? loadPercent
+            : 100 + (loadPercent - 100) * 0.1; // Bereich >100% in 100–110 zusammenziehen
+
+          // Punktstil je nach Rolle in dieser Initiative
+          let itemStyle;
+          if (inv.mode === "aktiv") {
+            itemStyle = {
+              color: "#3b82f6",
+              borderColor: "#3b82f6",
+              borderWidth: 1
+            };
+          } else {
+            itemStyle = {
+              color: "#ffffff",
+              borderColor: "#3b82f6",
+              borderWidth: 2
+            };
+          }
+
+          data.push({
+            value: [displayX, inv.relevance],   // << für die Chart-Darstellung
+            teamId: team.id,
+            name: team.name,
+            relevance: inv.relevance,
+            mode: inv.mode,
+            loadPercent,                        // << echte Auslastung behalten
+            loadCategory,
+            usedActivePt: usedActive,
+            usedAffectedPt: usedAffected,
+            usedTotalPt: usedTotalPt,
+            totalTrafoBudgetPt: totalBudget,
+            itemStyle,
+            symbol: "circle"
+          });
+        });
+
+        return data;
+      }
+
+      // ====== Initiativen-UI ======
+
+      function selectInitiative(initiativeId) {
+        selectedInitiativeId = initiativeId;
+        renderInitiatives();
+        updateChart();
+        if (selectedTeamId !== null) {
+          showTeamDetails(selectedTeamId);
+        }
+      }
+
+      function toggleInitiative(initiativeId) {
+        const initiative = getInitiativeById(initiativeId);
+        if (!initiative) return;
+        initiative.active = !initiative.active;
+        renderInitiatives();
+        updateChart();
+      }
+
+      function renderInitiatives() {
+        const container = document.getElementById("initiative-row");
+        if (!container) return;
+        container.innerHTML = "";
+
+        initiatives
+          .slice()
+          .sort((a, b) => a.priority - b.priority)
+          .forEach((init) => {
+            const chip = document.createElement("div");
+            chip.className = "initiative-chip";
+            if (!init.active) chip.classList.add("inactive");
+            if (init.id === selectedInitiativeId) chip.classList.add("selected");
+
+            const name = document.createElement("div");
+            name.textContent = init.name;
+
+            const badge = document.createElement("div");
+            badge.className = "badge";
+            badge.textContent = `Priorität: ${init.priority}`;
+
+            const status = document.createElement("div");
+            status.className = "init-status";
+            status.textContent = init.active ? "An" : "Aus";
+
+            chip.appendChild(name);
+            chip.appendChild(badge);
+            chip.appendChild(status);
+
+            chip.addEventListener("click", () => selectInitiative(init.id));
+            status.addEventListener("click", (event) => {
+              event.stopPropagation();
+              toggleInitiative(init.id);
+            });
+
+            container.appendChild(chip);
+          });
+      }
+
+      // ====== Chart-Option generieren ======
+
+     function buildChartOption() {
+      const data = getChartData();
+
+      return {
+        tooltip: {
+          trigger: 'item',
+          axisPointer: {
+            type: 'cross'
+          },
+          formatter: (params) => {
+            const d = params.data;
+            const team = getTeamById(d.teamId);
+            const initiative = getInitiativeById(selectedInitiativeId);
+            const usedActive   = d.usedActivePt;
+            const usedAffected = d.usedAffectedPt;
+            const usedTotal    = d.usedTotalPt;
+            const totalBudget  = d.totalTrafoBudgetPt;
+
+            return `
+              <strong>${team.name}</strong><br/>
+              Initiative: ${initiative ? initiative.name : "-"}<br/>
+              Auslastung gesamt: ${d.loadPercent.toFixed(0)}% (${d.loadCategory})<br/>
+              Trafo-PT: ${usedTotal.toFixed(1)} / ${totalBudget.toFixed(1)} PT<br/>
+              &bull; aktiv: ${usedActive.toFixed(1)} PT<br/>
+              &bull; betroffen: ${usedAffected.toFixed(1)} PT<br/>
+              Relevanz für Initiative: ${d.relevance}<br/>
+              Rolle in dieser Initiative: ${d.mode}
+            `;
+          }
+        },
+
+        xAxis: {
+          name: 'Auslastung Trafo-Budget (%)',
+          nameLocation: 'middle',
+          nameGap: 30,
+          min: 0,
+          max: 130,            // << wichtig: nur 0–130 (kritisch = 100–130)
+          splitLine: { show: false },
+          axisLabel: {
+            formatter: (value) => {
+              if (value < 100) return value;
+              if (value === 100) return "100";
+              if (value === 130) return "kritisch";
+              return "";
+            }
+          }
+        },
+
+        yAxis: {
+          name: 'Relevanz für Initiative',
+          nameLocation: 'middle',
+          nameGap: 50,
+          nameRotate: 90,
+          min: 0,
+          max: 10,     // << 1,5x vertikale Achsenhöhe
+          splitLine: { show: false }
+        },
+
+        series: [
+          {
+            type: 'scatter',
+            symbolSize: 16,
+            data,
+            label: {
+              show: true,
+              formatter: (p) => p.data.name,
+              position: 'right',
+              fontSize: 11,
+              color: '#555'
+            },
+            markArea: {
+              itemStyle: {
+                color: 'rgba(100,100,100,0.08)'
+              },
+              data: [
+                [
+                  { xAxis: 100 },
+                  { xAxis: 130 }
+                ]
+              ]
+            }
+          }
+        ]
+      };
+    }
+
+      // ====== Chart-Init & Update ======
+
+      function initChart() {
+        const chartDom = document.getElementById("chart");
+        if (!chartDom) return;
+
+        chartInstance = echarts.init(chartDom);
+        const option = buildChartOption();
+        chartInstance.setOption(option);
+
+        chartInstance.on('click', function (params) {
+          const team = getTeamById(params.data.teamId);
+          if (team) {
+            showTeamDetails(team.id);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          if (chartInstance) chartInstance.resize();
+        });
+      }
+
+      function updateChart() {
+        if (!chartInstance) return;
+        const option = buildChartOption();
+        chartInstance.setOption(option, true); // notMerge=true
+        if (selectedTeamId !== null) {
+          showTeamDetails(selectedTeamId);
+        }
+      }
+
+      // ====== Relevanz-Slider ======
+
+      function initRelevanceSlider() {
+        relevanceSliderEl = document.getElementById("detail-relevance-slider");
+        if (!relevanceSliderEl) return;
+
+        relevanceSliderEl.min = 0;
+        relevanceSliderEl.max = 10;
+        relevanceSliderEl.step = 1;
+
+        relevanceSliderEl.addEventListener("input", (event) => {
+          if (selectedTeamId === null) return;
+
+          const inv = getInvolvement(selectedTeamId, selectedInitiativeId);
+          if (!inv) return;
+
+          const newVal = Number(event.target.value);
+          inv.relevance = newVal;
+
+          document.getElementById("detail-team-relevance").textContent = newVal;
+
+          updateChart();
+        });
+      }
+
+      // ====== Reset-Buttons ======
+
+      function initResetButtons() {
+        const btnInit = document.getElementById("btn-reset-initiatives");
+
+        if (btnInit) {
+          btnInit.addEventListener("click", () => {
+            initiatives.forEach(i => i.active = true);
+            renderInitiatives();
+            updateChart();
+          });
+        }
+      }
+
+      // ====== Team-Details ======
+
+      function showTeamDetails(teamId) {
+        const team = getTeamById(teamId);
+        if (!team) return;
+
+        selectedTeamId = teamId;
+
+        const emptyState = document.getElementById("detail-empty");
+        const content = document.getElementById("detail-content");
+
+        emptyState.style.display = "none";
+        content.style.display = "block";
+
+        const loadPercent      = computeTeamLoadPercent(teamId);
+        const loadCategory     = getLoadCategory(loadPercent);
+        const maxAffectedPt    = getMaxAffectedPt(teamId);
+        const plannedActivePt  = getPlannedActivePtTotal(teamId);
+        const totalTrafoBudget = getTotalTrafoBudgetPt(teamId);
+        const usedActive       = getUsedActivePt(teamId);
+        const usedAffected     = getUsedAffectedPt(teamId);
+        const usedTotal        = usedActive + usedAffected;
+
+        // Anzeige Gesamtauslastung + PT
+        const loadText = `${loadPercent.toFixed(0)}% (${loadCategory}) – ${usedTotal.toFixed(1)} / ${totalTrafoBudget.toFixed(1)} PT`;
+        document.getElementById("detail-team-name").textContent  = team.name;
+        document.getElementById("detail-team-load").textContent  = loadText;
+
+        const inv = getInvolvement(teamId, selectedInitiativeId);
+
+        if (!inv) {
+          document.getElementById("detail-team-relevance").textContent = "–";
+        } else {
+          document.getElementById("detail-team-relevance").textContent = inv.relevance;
+        }
+
+        // Status bezogen auf gewählte Initiative
+        if (!inv) {
+          document.getElementById("detail-team-status").textContent = "nicht beteiligt";
+        } else if (inv.mode === "aktiv") {
+          document.getElementById("detail-team-status").textContent = "aktiv";
+        } else if (inv.mode === "betroffen") {
+          document.getElementById("detail-team-status").textContent = "betroffen";
+        }
+
+        if (relevanceSliderEl) {
+          relevanceSliderEl.disabled = !inv;
+          relevanceSliderEl.value = inv ? inv.relevance : 0;
+        }
+
+        // Liste aller Initiativen mit PT & Relevanz
+        const initiativesContainer = document.getElementById("detail-initiatives");
+        initiativesContainer.innerHTML = "";
+
+        const involvements = getInvolvementsForTeam(teamId);
+        involvements.forEach(invItem => {
+          const initiative = getInitiativeById(invItem.initiativeId);
+          if (!initiative) return;
+          const pill = document.createElement("div");
+          pill.className = "pill";
+          pill.textContent = `${initiative.name} (${invItem.mode}, ${invItem.pt} PT, Rel: ${invItem.relevance})`;
+          initiativesContainer.appendChild(pill);
+        });
+      }
+
+      // ====== Initialisierung ======
+
+      function initDemo() {
+        renderInitiatives();
+        initChart();
+        initRelevanceSlider();
+        initResetButtons();
+      }
+
+      initDemo();
+    </script>
+</body>
+</html>
