@@ -657,7 +657,7 @@
           // >> NEU: Darstellung auf der X-Achse komprimieren
           const displayX = loadPercent <= 100
             ? loadPercent
-            : 100 + (loadPercent - 100) * 0.1; // Bereich >100% in 100–110 zusammenziehen
+            : 100 + (loadPercent - 100) * 0.3; // Bereich >100% in 100–130 zusammenziehen
 
           // Punktstil je nach Rolle in dieser Initiative
           let itemStyle;
@@ -761,9 +761,6 @@
       return {
         tooltip: {
           trigger: 'item',
-          axisPointer: {
-            type: 'cross'
-          },
           formatter: (params) => {
             const d = params.data;
             const team = getTeamById(d.teamId);
@@ -791,14 +788,15 @@
           nameLocation: 'middle',
           nameGap: 30,
           min: 0,
-          max: 130,            // << wichtig: nur 0–130 (kritisch = 100–130)
+          max: 130,
+          interval: 10,
           splitLine: { show: false },
           axisLabel: {
             formatter: (value) => {
-              if (value < 100) return value;
-              if (value === 100) return "100";
-              if (value === 130) return "kritisch";
-              return "";
+              if (value < 100) return value;   // normale 0–90
+              if (value === 100) return "100"; // an der Achse beschriftet
+              if (value === 130) return "kritisch"; // rechter Endpunkt
+              return ""; // 110, 120 ausblenden
             }
           }
         },
@@ -809,7 +807,7 @@
           nameGap: 50,
           nameRotate: 90,
           min: 0,
-          max: 10,     // << 1,5x vertikale Achsenhöhe
+          max: 10,     
           splitLine: { show: false }
         },
 
@@ -825,6 +823,7 @@
               fontSize: 11,
               color: '#555'
             },
+
             markArea: {
               itemStyle: {
                 color: 'rgba(100,100,100,0.08)'
