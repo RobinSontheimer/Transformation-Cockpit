@@ -116,17 +116,43 @@
     }
 
     /* Mitte – Chart Container */
-    .chart-panel {
-      position: relative;
-      min-width: 0;
-    }
-
     .chart-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 4px;
       font-size: 13px;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #666;
+    }
+
+    .chart-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .legend-dot-active {
+      background-color: #3b82f6;     /* gefüllt = aktiv */
+      border: 1px solid #3b82f6;
+    }
+
+    .legend-dot-affected {
+      background-color: #ffffff;     /* Outline = betroffen */
+      border: 2px solid #3b82f6;
     }
 
     .chart-placeholder {
@@ -147,9 +173,46 @@
       font-size: 13px;
     }
 
-    #chart {
+    .chart {
       width: 100%;
       height: 100%;
+      margin-top: 4px;
+    }
+
+    .critical-panel {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .critical-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;      /* gleicher Abstand wie beim Diagramm-Header */
+    }
+
+    .critical-header h2 {
+      font-size: 14px;         /* wie andere Titel */
+      font-weight: 600;
+    }
+
+    .critical-subtitle {
+      font-size: 11px;
+      color: #777;
+    }
+
+    .critical-body {
+      font-size: 13px;
+      color: #444;
+    }
+
+    .critical-empty {
+      font-size: 11px;
+      color: #888;
     }
 
     /* Rechte Sidebar – Team Details */
@@ -291,11 +354,11 @@
     .chart-panel {
       background: #ffffff;
       border-radius: 8px;
-      padding: 12px;
+      padding: 8px 12px;                    /* oben etwas weniger */
       box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-      flex: 1;
       display: flex;
       flex-direction: column;
+      min-height: 420px;                    /* fixe Höhe für die ganze Box */
     }
 
     /* Der Chart-Container selbst */
@@ -389,14 +452,38 @@
     </div>
 
     <!-- Chart-Bereich -->
-    <div class="chart-panel">
-      <div class="chart-header">
-        <div>
-          <strong>Diagramm</strong>
+   <div class="chart-panel">
+    <div class="chart-header">
+      <div class="chart-header-title">
+        <strong>Relevanz/Auslastung per Initiative</strong>
+      </div>
+      <div class="chart-legend">
+        <div class="chart-legend-item">
+          <span class="legend-dot legend-dot-active"></span>
+          <span>aktiv</span>
+        </div>
+        <div class="chart-legend-item">
+          <span class="legend-dot legend-dot-affected"></span>
+          <span>betroffen</span>
         </div>
       </div>
+    </div>
 
       <div id="chart"></div>
+    </div>
+
+    <div class="critical-panel">
+      <div class="critical-header">
+        <h2>Kritische Teams</h2>
+        <span class="critical-subtitle">
+          &gt; 100% Auslastung (Trafo) · aktiv hervorgehoben
+        </span>
+      </div>
+      <div id="critical-teams" class="critical-body">
+        <div class="critical-empty">
+          Keine kritischen Teams im aktuellen Szenario.
+        </div>
+      </div>
     </div>
 
   </section>
@@ -607,6 +694,22 @@
           .reduce((sum, inv) => sum + inv.pt, 0);
       }
 
+      // Gibt alle aktuell aktiven Initiativen zurück, in denen das Team eine aktive Rolle spielt
+      function getActiveInitiativesForTeam(teamId) {
+        const activeInits = new Set();
+
+        teamInvolvements.forEach(inv => {
+          if (inv.teamId === teamId && inv.mode === "aktiv") {
+            const init = getInitiativeById(inv.initiativeId);
+            if (init && init.active) {
+              activeInits.add(init.id);
+            }
+          }
+        });
+
+        return Array.from(activeInits).map(id => getInitiativeById(id));
+      }
+
       function getUsedAffectedPt(teamId) {
         return teamInvolvements
           .filter(inv => inv.teamId === teamId && inv.mode === "betroffen")
@@ -759,6 +862,12 @@
       const data = getChartData();
 
       return {
+        grid: {
+          top: 30,    // kleiner Top-Abstand innerhalb des Chart-Canvas
+          right: 34,
+          bottom: 50,
+          left: 60
+        },
         tooltip: {
           trigger: 'item',
           formatter: (params) => {
@@ -869,6 +978,8 @@
         if (selectedTeamId !== null) {
           showTeamDetails(selectedTeamId);
         }
+
+        renderCriticalTeams();
       }
 
       // ====== Relevanz-Slider ======
@@ -975,6 +1086,136 @@
         });
       }
 
+      // Liste kritische Teams
+        function renderCriticalTeams() {
+          const container = document.getElementById("critical-teams");
+          if (!container) return;
+
+          container.innerHTML = "";
+
+          // Alle Teams mit aktueller Auslastung & aktiven Initiativen berechnen
+          const criticalEntries = teams.map(team => {
+            const loadPercent = computeTeamLoadPercent(team.id);  // echte Trafo-Auslastung in %
+            const usedActivePt = getUsedActivePt(team.id);        // aktive PT (nur aktive Initiativen)
+            const activeInits  = getActiveInitiativesForTeam(team.id);
+
+            return {
+              team,
+              loadPercent,
+              usedActivePt,
+              activeInits
+            };
+          })
+          // Filter: nur Teams mit >100% Auslastung
+          .filter(entry => entry.loadPercent > 100)
+          // Sortierung: kritischste Teams oben
+          .sort((a, b) => b.loadPercent - a.loadPercent);
+
+          if (criticalEntries.length === 0) {
+            const empty = document.createElement("div");
+            empty.style.fontSize = "11px";
+            empty.style.color = "#888";
+            empty.textContent = "Keine kritischen Teams im aktuellen Szenario.";
+            container.appendChild(empty);
+            return;
+          }
+
+          criticalEntries.forEach(entry => {
+            const { team, loadPercent, usedActivePt, activeInits } = entry;
+
+            const row = document.createElement("div");
+            row.style.display = "flex";
+            row.style.alignItems = "center";
+            row.style.justifyContent = "space-between";
+            row.style.padding = "4px 6px";
+            row.style.borderRadius = "4px";
+            row.style.cursor = "pointer";
+            row.style.marginBottom = "2px";
+
+            row.addEventListener("mouseenter", () => {
+              row.style.backgroundColor = "#f5f5f5";
+            });
+            row.addEventListener("mouseleave", () => {
+              row.style.backgroundColor = "transparent";
+            });
+
+            // Klick: Teamdetails öffnen (wie beim Klick im Chart)
+            row.addEventListener("click", () => {
+              showTeamDetails(team.id);
+            });
+
+            // Linke Seite: Name + aktive Initiativen
+            const left = document.createElement("div");
+            left.style.display = "flex";
+            left.style.flexDirection = "column";
+
+            const nameLine = document.createElement("div");
+            nameLine.textContent = team.name;
+            nameLine.style.fontWeight = "500";
+
+            const initLine = document.createElement("div");
+            initLine.style.fontSize = "11px";
+            initLine.style.color = "#777";
+
+            if (activeInits.length > 0) {
+              initLine.textContent = "Aktiv in: " + activeInits.map(i => i.name).join(", ");
+            } else {
+              initLine.textContent = "Nur betroffen";
+            }
+
+            left.appendChild(nameLine);
+            left.appendChild(initLine);
+
+            // Rechte Seite: Auslastung + aktive PT
+            const right = document.createElement("div");
+            right.style.textAlign = "right";
+
+            const loadLine = document.createElement("div");
+            loadLine.textContent = `${loadPercent.toFixed(0)}%`;
+            loadLine.style.fontWeight = "600";
+
+            // Farbcode für Auslastung
+            if (loadPercent >= 130) {
+              loadLine.style.color = "#b91c1c"; // dunkelrot
+            } else {
+              loadLine.style.color = "#d97706"; // orange
+            }
+
+            const ptLine = document.createElement("div");
+            ptLine.style.fontSize = "11px";
+            ptLine.style.color = "#777";
+
+            if (usedActivePt > 0) {
+              ptLine.textContent = `${usedActivePt.toFixed(0)} PT aktiv`;
+            } else {
+              ptLine.textContent = "0 PT aktiv";
+            }
+
+            // Badge, falls Team aktive Rolle in einer Initiative hat
+            if (activeInits.length > 0) {
+              const badge = document.createElement("span");
+              badge.textContent = "AKTIV";
+              badge.style.fontSize = "10px";
+              badge.style.fontWeight = "600";
+              badge.style.color = "#b91c1c";
+              badge.style.border = "1px solid #fecaca";
+              badge.style.borderRadius = "999px";
+              badge.style.padding = "2px 6px";
+              badge.style.marginLeft = "8px";
+
+              nameLine.appendChild(badge);
+            }
+
+            right.appendChild(loadLine);
+            right.appendChild(ptLine);
+
+            row.appendChild(left);
+            row.appendChild(right);
+
+            container.appendChild(row);
+          });
+        }
+
       // ====== Initialisierung ======
 
       function initDemo() {
@@ -982,6 +1223,7 @@
         initChart();
         initRelevanceSlider();
         initResetButtons();
+        renderCriticalTeams();
       }
 
       initDemo();
