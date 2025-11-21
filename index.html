@@ -244,6 +244,154 @@
       font-size: 13px;
       font-weight: 500;
     }
+    
+    /* Info-Button unten rechts (rundes "i") */
+    .info-fab {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      z-index: 1500;
+      border: none;
+    }
+
+    .info-fab span {
+      margin-top: -1px; /* optisches Feintuning */
+    }
+
+    /* Panel, das sich über dem Button öffnet */
+    .info-dock-panel {
+      position: fixed;
+      right: 16px;
+      bottom: 64px; /* etwas über dem Button */
+      width: 280px;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      border: 1px solid #e5e5e5;
+      z-index: 1499;
+      padding: 10px 12px 12px;
+      font-size: 12px;
+      color: #444;
+      display: none; /* Start: versteckt */
+    }
+
+    .info-dock-panel.open {
+      display: block;
+    }
+
+    .info-dock-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .info-dock-paragraph {
+      margin-bottom: 6px;
+    }
+
+    .info-dock-list {
+      margin-left: 16px;
+      margin-bottom: 8px;
+    }
+
+    .info-dock-list li {
+      margin-bottom: 4px;
+    }
+   
+    /* Button wie vorher */
+    .info-model-button {
+      margin-top: 4px;
+      border-radius: 999px;
+      border: 1px solid #2563eb;
+      background: #fff;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #2563eb;
+    }
+
+    .info-model-button:hover {
+      background: #eff6ff;
+    }
+
+    /* Modal-Overlay richtig über alles legen */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;   /* über Info-Dock */
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: #ffffff;
+      border-radius: 8px;
+      max-width: 640px;
+      width: 90%;
+      max-height: 80vh;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      overflow: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .modal-header h3 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .modal-content {
+      font-size: 13px;
+      color: #333;
+    }
+
+    .modal-content h4 {
+      margin-top: 8px;
+      margin-bottom: 4px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .modal-content ul {
+      margin-left: 18px;
+      margin-bottom: 6px;
+    }
+
+    .modal-content li {
+      margin-bottom: 3px;
+    }
 
     /* Kleinere Utilities */
     .pill-row {
@@ -537,7 +685,6 @@
 
 </main>
   </div>
-
     <script>
       // ====== Datenmodell: Initiativen, Teams, Beteiligung (in PT) ======
 
@@ -1215,6 +1362,49 @@
             container.appendChild(row);
           });
         }
+        
+        function initInfoHelp() {
+          const fab       = document.getElementById("info-fab");
+          const panel     = document.getElementById("info-dock-panel");
+          const modelBtn  = document.getElementById("info-model-button");
+          const modal     = document.getElementById("model-modal-backdrop");
+          const modalClose = document.getElementById("model-modal-close");
+
+          // Toggle Panel über den runden "i"-Button
+          if (fab && panel) {
+            let open = false; // Start: zu
+
+            fab.addEventListener("click", () => {
+              open = !open;
+              if (open) {
+                panel.classList.add("open");
+              } else {
+                panel.classList.remove("open");
+              }
+            });
+          }
+
+          // Modal öffnen
+          if (modelBtn && modal) {
+            modelBtn.addEventListener("click", () => {
+              modal.classList.add("open");
+            });
+          }
+
+          // Modal schließen (X oder Klick neben Dialog)
+          if (modal && modalClose) {
+            modalClose.addEventListener("click", () => {
+              modal.classList.remove("open");
+            });
+
+            modal.addEventListener("click", (event) => {
+              if (event.target === modal) {
+                modal.classList.remove("open");
+              }
+            });
+          }
+        }
+       
 
       // ====== Initialisierung ======
 
@@ -1224,9 +1414,94 @@
         initRelevanceSlider();
         initResetButtons();
         renderCriticalTeams();
+        initInfoHelp();
       }
 
-      initDemo();
+      document.addEventListener("DOMContentLoaded", initDemo);
     </script>
+    
+    <!-- Runder Info-Button unten rechts -->
+    <button class="info-fab" id="info-fab" aria-label="Info zum Cockpit">
+      <span>i</span>
+    </button>
+
+    <!-- Aufklapp-Panel mit Kurzinfos -->
+    <div class="info-dock-panel" id="info-dock-panel">
+      <div class="info-dock-title">Info zum Cockpit</div>
+      <p class="info-dock-paragraph">
+        Wie kann dieses Cockpit genutzt werden?
+      </p>
+      <ul class="info-dock-list">
+        <li>
+          <strong>Szenarien vergleichen:</strong>
+          Welche Teams geraten in den kritischen Bereich, wenn alle Initiativen parallel laufen?
+        </li>
+        <li>
+          <strong>Sequenzierung testen:</strong>
+          Was ändert sich, wenn Initiativen verschoben oder zeitlich entkoppelt werden?
+        </li>
+        <li>
+          <strong>Fokusteams identifizieren:</strong>
+          Welche Teams sind sowohl hoch relevant als auch stark belastet und brauchen besondere Begleitung?
+        </li>
+        <li>
+          <strong>Diskussionen strukturieren:</strong>
+          Wo lohnt sich Coaching, Change-Unterstützung oder eine Neupriorisierung von Initiativen?
+        </li>
+      </ul>
+      <button class="info-model-button" id="info-model-button">
+        Modell hinter dem Cockpit anzeigen
+      </button>
+    </div>
+
+    <!-- Modal: Modellbeschreibung -->
+    <div class="modal-backdrop" id="model-modal-backdrop">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3>Modell hinter dem Cockpit</h3>
+          <button class="modal-close" id="model-modal-close">×</button>
+        </div>
+        <div class="modal-content">
+          <p>
+            Das Cockpit basiert auf einem vereinfachten Kapazitäts- und Relevanzmodell
+            für Teams in Transformationen.
+          </p>
+          <h4>1. Kapazitäten der Teams</h4>
+          <ul>
+            <li><strong>Gesamtkapazität (totalCapacityPt):</strong> Personentage pro Zeitraum (Headcount × 220 PT).</li>
+            <li><strong>Max. betroffenes Budget (maxAffectedPt):</strong> Anteil der Gesamtkapazität, der für „betroffen“-Arbeit genutzt werden darf.</li>
+            <li><strong>Aktives Trafo-Budget:</strong> geplante aktive PT über alle Initiativen.</li>
+          </ul>
+
+          <h4>2. Trafo-Budget &amp; Auslastung</h4>
+          <ul>
+            <li><strong>Gesamt-Trafo-Budget:</strong> aktive Trafo-PT + maxAffectedPt.</li>
+            <li><strong>Genutzte aktive PT:</strong> PT aus Initiativen mit Rolle „aktiv“ (nur, wenn Initiative aktiv ist).</li>
+            <li><strong>Genutzte betroffene PT:</strong> PT aus Initiativen mit Rolle „betroffen“ (nur, wenn Initiative aktiv ist).</li>
+            <li><strong>Auslastung (%):</strong> (aktive + betroffene PT) / Gesamt-Trafo-Budget × 100.</li>
+            <li>Werte &gt; 100 % liegen im „kritischen“ Bereich.</li>
+          </ul>
+
+          <h4>3. Relevanz je Initiative</h4>
+          <ul>
+            <li>Jede Team-Initiativen-Kombination hat eine <strong>Relevanz</strong> (0–10).</li>
+            <li>Diese Relevanz definiert die Position auf der Y-Achse für die aktuell gewählte Initiative.</li>
+            <li>Über den Slider kann die Relevanz zur Reflexion im Gespräch angepasst werden (nur im Prototyp, kein „Truth-Wert“).</li>
+          </ul>
+
+          <h4>4. Rollen der Teams</h4>
+          <ul>
+            <li><strong>aktiv:</strong> Team setzt die Initiative mit um (Projektarbeit, Konzeption, Implementierung).</li>
+            <li><strong>betroffen:</strong> im Team entstehen Folgearbeiten (z. B. Umstellung, Schulung, Datenanlieferung).</li>
+            <li>Im Diagramm: aktive Teams als ausgefüllter Punkt, betroffene Teams als Punkt mit Outline.</li>
+          </ul>
+
+          <p>
+            Das Modell ist bewusst vereinfacht und soll helfen, Diskussionen über Prioritäten,
+            Sequenzierung von Initiativen und gezielte Unterstützung überlasteter Teams zu führen.
+          </p>
+        </div>
+      </div>
+    </div>
 </body>
 </html>
